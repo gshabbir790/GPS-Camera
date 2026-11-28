@@ -1152,72 +1152,22 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                       ]),
                     ),
                   ),
-                // اصل اسٹیمپ (سیدھا) - یہی ہمیشہ کیپچر ہوتا ہے، آڑے فون میں صرف نظر نہیں آتا
-                ValueListenableBuilder<CameraValue>(
-                  valueListenable: c,
-                  builder: (_, v, __) {
-                    final rotated = v.deviceOrientation == DeviceOrientation.landscapeLeft ||
-                        v.deviceOrientation == DeviceOrientation.landscapeRight;
-                    return Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: Opacity(
-                        opacity: rotated ? 0 : 1,
-                        child: RepaintBoundary(
-                          key: _stampKey,
-                          child: ValueListenableBuilder<GeoState>(
-                            valueListenable: loc.state,
-                            builder: (_, g, __) => StampWidget(
-                              d: _stampData(g),
-                              template: s.template,
-                              showMap: s.showMap,
-                              showLogo: s.showLogo,
-                            ),
-                          ),
-                        ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: RepaintBoundary(
+                    key: _stampKey,
+                    child: ValueListenableBuilder<GeoState>(
+                      valueListenable: loc.state,
+                      builder: (_, g, __) => StampWidget(
+                        d: _stampData(g),
+                        template: s.template,
+                        showMap: s.showMap,
+                        showLogo: s.showLogo,
                       ),
-                    );
-                  },
-                ),
-                // فون کے اصل زاویے (سینسر) کے مطابق صرف نظر آنے والی کاپی گھمائی جاتی ہے،
-                // چاہے سسٹم کا آٹو روٹیٹ بند ہو؛ محفوظ ہونے والی تصویر میں یہ اثر انداز نہیں ہوتی
-                ValueListenableBuilder<CameraValue>(
-                  valueListenable: c,
-                  builder: (_, v, __) {
-                    final o = v.deviceOrientation;
-                    final turns = o == DeviceOrientation.landscapeLeft
-                        ? 1
-                        : o == DeviceOrientation.landscapeRight
-                            ? 3
-                            : 0;
-                    if (turns == 0) return const SizedBox.shrink();
-                    return Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: IgnorePointer(
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: RotatedBox(
-                            quarterTurns: turns,
-                            child: SizedBox(
-                              width: box.maxHeight,
-                              child: ValueListenableBuilder<GeoState>(
-                                valueListenable: loc.state,
-                                builder: (_, g, __) => StampWidget(
-                                  d: _stampData(g),
-                                  template: s.template,
-                                  showMap: s.showMap,
-                                  showLogo: s.showLogo,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
                 if (_count > 0)
                   Center(
