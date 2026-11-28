@@ -8,7 +8,8 @@ import '../models/stamp_data.dart';
 import '../widgets/ad_banner.dart';
 import '../widgets/credit_banner.dart';
 import '../widgets/map_type_sheet.dart';
-import '../services/remote_guard.dart';
+import '../services/live_service.dart';
+import '../services/push_service.dart';
 import '../services/support_service.dart';
 import 'report_settings_screen.dart';
 import 'support_screen.dart';
@@ -243,24 +244,36 @@ class SettingsScreen extends StatelessWidget {
                 },
               ),
             ),
-            FutureBuilder<Map<String, String>>(
-              future: RemoteGuard.deviceInfo(),
-              builder: (context, snap) {
-                final id = snap.data?['id'] ?? '';
-                return ListTile(
-                  leading: const Icon(Icons.fingerprint),
-                  title: Text(S.t('Device ID', 'ڈیوائس ID')),
-                  subtitle: Text(id.isEmpty ? '...' : id, style: const TextStyle(fontSize: 12)),
-                  trailing: const Icon(Icons.copy, size: 18),
-                  onTap: id.isEmpty
-                      ? null
-                      : () {
-                          Clipboard.setData(ClipboardData(text: id));
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(SnackBar(content: Text(S.t('Copied', 'کاپی ہو گیا'))));
-                        },
-                );
+            _header(S.t('Notifications and privacy', 'نوٹیفکیشن اور پرائیویسی')),
+            SwitchListTile(
+              secondary: const Icon(Icons.notifications_active_outlined),
+              title: Text(S.t('News and updates', 'خبریں اور اپڈیٹس')),
+              subtitle: Text(S.t('Notifications from the developer', 'ڈویلپر کی طرف سے نوٹیفکیشن')),
+              value: s.pushOn,
+              onChanged: (v) {
+                s.update(() => s.pushOn = v);
+                PushService.configure();
               },
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.share_location),
+              title: Text(S.t('Share live location with developer', 'ڈویلپر کے ساتھ لائیو لوکیشن شیئر کریں')),
+              subtitle: Text(S.t(
+                  'Your location is sent only while the app is open, to help support and improve the app. Photos are never shared.',
+                  'لوکیشن صرف ایپ کھلی ہونے پر بھیجی جاتی ہے تاکہ سپورٹ اور ایپ بہتر ہو۔ تصاویر کبھی شیئر نہیں ہوتیں۔')),
+              value: s.liveConsent == 1,
+              onChanged: (v) {
+                s.update(() => s.liveConsent = v ? 1 : 0);
+                LiveService.instance.beat();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text(S.t('Uninstall app', 'ایپ ہٹائیں')),
+              subtitle: Text(S.t('Tell us the problem first - we will help',
+                  'پہلے مسئلہ بتائیں - ہم مدد کریں گے')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _uninstallFlow(context),
             ),
             const SizedBox(height: 20),
             const CreditBanner(),
@@ -270,6 +283,61 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// ایپ ہٹانے سے پہلے: ڈویلپر سے رابطہ / فیڈ بیک، پھر چاہیں تو سسٹم کی App info
+  Future<void> _uninstallFlow(BuildContext context) async {
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(S.t('Before you uninstall', 'ایپ ہٹانے سے پہلے')),
+        content: Text(S.t(
+            'Is something not working? Please contact the developer first. Most problems are fixed quickly, and your feedback helps us improve GPS Camera.',
+            'کیا کوئی مسئلہ ہے؟ پہلے ڈویلپر سے رابطہ کریں۔ زیادہ تر مسائل جلدی ٹھیک ہو جاتے ہیں، اور آپ کی رائے سے GPS Camera بہتر ہوتی ہے۔')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'keep'),
+              child: Text(S.t('Keep app', 'ایپ رکھیں'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'go'),
+              child: Text(S.t('Uninstall anyway', 'پھر بھی ہٹائیں'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'contact'),
+              child: Text(S.t('Contact developer', 'ڈویلپر سے رابطہ'))),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    if (r == 'contact') {
+      await Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const SupportScreen(uninstallFeedback: true)));
+      SupportService.refreshUnread();
+    } else if (r == 'go') {
+      // ہٹانے سے پہلے وجہ پوچھیں (چھوڑ بھی سکتے ہیں)، پھر App info کھولیں
+      final fb = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(S.t('Give feedback?', 'فیڈ بیک دیں گے؟')),
+          content: Text(S.t('It takes 10 seconds and helps us improve the app.',
+              'یہ صرف 10 سیکنڈ لیتا ہے اور ایپ کو بہتر بنانے میں مدد دیتا ہے۔')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(S.t('Skip', 'چھوڑیں'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(S.t('Give feedback', 'فیڈ بیک دیں'))),
+          ],
+        ),
+      );
+      if (!context.mounted) return;
+      if (fb == true) {
+        await Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const SupportScreen(uninstallFeedback: true)));
+        if (!context.mounted) return;
+      }
+      await PushService.openAppInfo();
+    }
   }
 
   Widget _header(String t) => Padding(

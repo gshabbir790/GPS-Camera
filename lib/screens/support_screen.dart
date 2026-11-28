@@ -8,7 +8,9 @@ import '../services/support_service.dart';
 
 /// ڈویلپر سے رابطہ / فیڈ بیک (چیٹ کی طرح)
 class SupportScreen extends StatefulWidget {
-  const SupportScreen({super.key});
+  /// true: صارف ایپ ہٹانے کا سوچ رہا ہے - وجہ چننے کے بٹن اور فیڈ بیک کا خاص پیغام
+  final bool uninstallFeedback;
+  const SupportScreen({super.key, this.uninstallFeedback = false});
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
@@ -21,6 +23,16 @@ class _SupportScreenState extends State<SupportScreen> {
   List<SupportMsg> _msgs = [];
   Set<String> _hidden = {};
   bool _loading = true, _failed = false, _sending = false;
+  String _reason = '';
+
+  static List<List<String>> get _reasons => [
+        ['ads', S.t('Too many ads', 'اشتہارات بہت زیادہ ہیں')],
+        ['location', S.t('Location is not accurate', 'لوکیشن درست نہیں آتی')],
+        ['bugs', S.t('App crashes / bugs', 'ایپ بند ہو جاتی ہے / خرابی')],
+        ['feature', S.t('Missing a feature', 'ضروری فیچر نہیں ہے')],
+        ['hard', S.t('Hard to use', 'استعمال مشکل ہے')],
+        ['other', S.t('Other', 'کوئی اور وجہ')],
+      ];
   Timer? _timer;
 
   @override
@@ -67,7 +79,12 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 
   Future<void> _send() async {
-    final text = _input.text.trim();
+    var text = _input.text.trim();
+    if (widget.uninstallFeedback) {
+      if (text.isEmpty && _reason.isEmpty) return;
+      final tag = _reason.isEmpty ? '' : ': $_reason';
+      text = '[Uninstall feedback$tag] $text'.trim();
+    }
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     await SupportService.saveContact(_contact.text);
@@ -76,6 +93,7 @@ class _SupportScreenState extends State<SupportScreen> {
     setState(() => _sending = false);
     if (err == null) {
       _input.clear();
+      setState(() => _reason = '');
       _load(first: true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -172,8 +190,11 @@ class _SupportScreenState extends State<SupportScreen> {
           color: const Color(0xFFFFF4CC),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Text(
-            S.t('Write your problem, question or suggestion. The developer will reply here.',
-                'اپنا مسئلہ، سوال یا تجویز لکھیں۔ ڈویلپر کا جواب یہیں آئے گا۔'),
+            widget.uninstallFeedback
+                ? S.t('Before you uninstall, please tell us what went wrong. We will try to fix it and reply here.',
+                    'ایپ ہٹانے سے پہلے بتائیں کہ کیا مسئلہ ہے۔ ہم اسے ٹھیک کرنے کی کوشش کریں گے اور جواب یہیں دیں گے۔')
+                : S.t('Write your problem, question or suggestion. The developer will reply here.',
+                    'اپنا مسئلہ، سوال یا تجویز لکھیں۔ ڈویلپر کا جواب یہیں آئے گا۔'),
             style: const TextStyle(fontSize: 12.5),
           ),
         ),
@@ -241,6 +262,21 @@ class _SupportScreenState extends State<SupportScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.uninstallFeedback)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(spacing: 6, runSpacing: 0, children: [
+                      for (final r in _reasons)
+                        ChoiceChip(
+                          label: Text(r[1], style: const TextStyle(fontSize: 12)),
+                          selected: _reason == r[1],
+                          onSelected: (v) => setState(() => _reason = v ? r[1] : ''),
+                        ),
+                    ]),
+                  ),
+                ),
               TextField(
                 controller: _contact,
                 decoration: InputDecoration(
