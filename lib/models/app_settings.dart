@@ -32,7 +32,7 @@ class AppSettings extends ChangeNotifier {
   // فائل کا نام
   bool nameDate = true;
   bool nameCustom = true;
-  String customName = 'ByGPSMapCamera';
+  String customName = 'ByGPSCamera';
   bool nameSeq = false;
   bool nameLatLng = false;
   int seq = 1;
@@ -49,6 +49,8 @@ class AppSettings extends ChangeNotifier {
 
   // استعمال کی معلومات
   int statsConsent = -1; // -1 نہیں پوچھا، 0 نہیں، 1 ہاں
+  int liveConsent = -1; // لائیو لوکیشن ڈویلپر کے ساتھ شیئر: -1 نہیں پوچھا، 0 نہیں، 1 ہاں
+  bool pushOn = true; // ڈویلپر کی خبریں / نوٹیفکیشن
   String installId = '';
   String firstSeen = '';
 
@@ -94,6 +96,8 @@ class AppSettings extends ChangeNotifier {
     mTitle = p.getString('mTitle') ?? mTitle;
     mAddress = p.getString('mAddress') ?? mAddress;
     statsConsent = p.getInt('statsConsent') ?? statsConsent;
+    liveConsent = p.getInt('liveConsent') ?? liveConsent;
+    pushOn = p.getBool('pushOn') ?? pushOn;
     installId = p.getString('installId') ?? '';
     firstSeen = p.getString('firstSeen') ?? '';
     if (installId.isEmpty) {
@@ -117,13 +121,15 @@ class AppSettings extends ChangeNotifier {
     mirror = p.getBool('mirror') ?? mirror;
     template = p.getInt('template') ?? template;
     note = p.getString('note') ?? note;
-    if (note == 'Captured by GPS Map Camera') note = 'GPS Camera'; // پرانا ڈیفالٹ
+    // پرانے ڈیفالٹ نام (دوسری ایپ کا نام) خود بخود "GPS Camera" میں بدل جائیں
+    note = note.replaceAll(RegExp('GPS ?Map ?Camera', caseSensitive: false), 'GPS Camera');
     showNote = p.getBool('showNote') ?? showNote;
     showMap = p.getBool('showMap') ?? showMap;
     showLogo = p.getBool('showLogo') ?? showLogo;
     nameDate = p.getBool('nameDate') ?? nameDate;
     nameCustom = p.getBool('nameCustom') ?? nameCustom;
-    customName = p.getString('customName') ?? customName;
+    customName = (p.getString('customName') ?? customName)
+        .replaceAll(RegExp('GPS ?Map ?Camera', caseSensitive: false), 'GPSCamera');
     nameSeq = p.getBool('nameSeq') ?? nameSeq;
     nameLatLng = p.getBool('nameLatLng') ?? nameLatLng;
     seq = p.getInt('seq') ?? seq;
@@ -158,6 +164,8 @@ class AppSettings extends ChangeNotifier {
     await p.setString('mAddress', mAddress);
     await p.setString('lang', lang);
     await p.setInt('statsConsent', statsConsent);
+    await p.setInt('liveConsent', liveConsent);
+    await p.setBool('pushOn', pushOn);
     await p.setString('installId', installId);
     await p.setString('firstSeen', firstSeen);
     await p.setInt('quality', quality);
@@ -182,7 +190,7 @@ class AppSettings extends ChangeNotifier {
     await p.setBool('shareAfter', shareAfter);
   }
 
-  /// فائل کا نام، مثلاً 20261106_31743PM_ByGPSMapCamera.jpg
+  /// فائل کا نام، مثلاً 20261106_31743PM_ByGPSCamera.jpg
   String buildFileName(DateTime t, double lat, double lon) {
     String p2(int v) => v.toString().padLeft(2, '0');
     final parts = <String>[];
