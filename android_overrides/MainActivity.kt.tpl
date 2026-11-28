@@ -352,10 +352,14 @@ class MainActivity : FlutterActivity() {
         if (stampBytes != null) {
             val stamp = BitmapFactory.decodeByteArray(stampBytes, 0, stampBytes.size)
             if (stamp != null) {
-                val sh = (stamp.height.toDouble() * outW / stamp.width).roundToInt()
+                // اسٹیمپ کی چوڑائی تصویر کے چھوٹے رخ کے برابر (پورٹریٹ جتنی)؛ آڑی تصویر میں
+                // پوری چوڑائی تک نہیں کھینچا جاتا، نیچے درمیان میں اسی سائز کا رہتا ہے
+                val sw = min(outW, outH)
+                val sh = (stamp.height.toDouble() * sw / stamp.width).roundToInt()
+                val sx = (outW - sw) / 2
                 canvas.drawBitmap(
                     stamp, Rect(0, 0, stamp.width, stamp.height),
-                    Rect(0, outH - sh, outW, outH), paint
+                    Rect(sx, outH - sh, sx + sw, outH), paint
                 )
                 stamp.recycle()
             }
@@ -391,10 +395,13 @@ class MainActivity : FlutterActivity() {
             // فریم کے برابر شفاف تصویر، اسٹیمپ نیچے (چوڑائی کے مطابق)
             val overlayBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(overlayBmp)
-            val sh = (stamp.height.toDouble() * w / stamp.width).roundToInt()
+            // ویڈیو میں بھی وہی اصول: چوڑائی فریم کے چھوٹے رخ تک محدود، آڑے میں نیچے درمیان میں
+            val sw = min(w, h)
+            val sh = (stamp.height.toDouble() * sw / stamp.width).roundToInt()
+            val sx = (w - sw) / 2
             canvas.drawBitmap(
                 stamp, Rect(0, 0, stamp.width, stamp.height),
-                Rect(0, h - sh, w, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+                Rect(sx, h - sh, sx + sw, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
             )
             stamp.recycle()
 
