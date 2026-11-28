@@ -717,37 +717,8 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   /// اجازتیں پوچھنے کے بعد: خبریں (نوٹیفکیشن) اور آخری بار دیکھے جانے/لائیو لوکیشن کی سروس
   Future<void> _startServices() async {
     await _askStatsConsent();
-    await _askLiveConsent();
     PushService.init();
     LiveService.instance.start();
-  }
-
-  Future<void> _askLiveConsent() async {
-    if (!mounted || !AppConfig.statsReady || s.statsConsent != 1 || s.liveConsent != -1) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: Text(S.t('Share live location?', 'لائیو لوکیشن شیئر کریں؟')),
-          content: Text(S.t(
-              'Allow sharing your live location with the developer? It is sent only while the app is open and is visible only to the developer, to give support and improve the app. Your photos are never shared. You can turn this off anytime in Settings.',
-              'کیا آپ اپنی لائیو لوکیشن ڈویلپر کے ساتھ شیئر کرنے کی اجازت دیتے ہیں؟ یہ صرف ایپ کھلی ہونے پر بھیجی جاتی ہے اور صرف ڈویلپر کو نظر آتی ہے تاکہ سپورٹ اور ایپ بہتر ہو۔ آپ کی تصاویر کبھی شیئر نہیں ہوتیں۔ آپ سیٹنگز میں کبھی بھی اسے بند کر سکتے ہیں۔')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(S.t('Not now', 'ابھی نہیں')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(S.t('Allow', 'اجازت ہے')),
-            ),
-          ],
-        ),
-      ),
-    );
-    s.update(() => s.liveConsent = ok == true ? 1 : 0);
   }
 
   Future<void> _askStatsConsent() async {
@@ -1181,30 +1152,72 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                       ]),
                     ),
                   ),
-                // اسٹیمپ کی چوڑائی فریم کے چھوٹے رخ کے برابر: فون سیدھا ہو تو پوری چوڑائی،
-                // آڑا ہو تو اتنا ہی بڑا اسٹیمپ نیچے درمیان میں (تصویر اور ویڈیو میں بھی یہی)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SizedBox(
-                      width: box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight,
-                      child: RepaintBoundary(
-                        key: _stampKey,
-                        child: ValueListenableBuilder<GeoState>(
-                          valueListenable: loc.state,
-                          builder: (_, g, __) => StampWidget(
-                            d: _stampData(g),
-                            template: s.template,
-                            showMap: s.showMap,
-                            showLogo: s.showLogo,
+                // اصل اسٹیمپ (سیدھا) - یہی ہمیشہ کیپچر ہوتا ہے، آڑے فون میں صرف نظر نہیں آتا
+                ValueListenableBuilder<CameraValue>(
+                  valueListenable: c,
+                  builder: (_, v, __) {
+                    final rotated = v.deviceOrientation == DeviceOrientation.landscapeLeft ||
+                        v.deviceOrientation == DeviceOrientation.landscapeRight;
+                    return Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Opacity(
+                        opacity: rotated ? 0 : 1,
+                        child: RepaintBoundary(
+                          key: _stampKey,
+                          child: ValueListenableBuilder<GeoState>(
+                            valueListenable: loc.state,
+                            builder: (_, g, __) => StampWidget(
+                              d: _stampData(g),
+                              template: s.template,
+                              showMap: s.showMap,
+                              showLogo: s.showLogo,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
+                ),
+                // فون کے اصل زاویے (سینسر) کے مطابق صرف نظر آنے والی کاپی گھمائی جاتی ہے،
+                // چاہے سسٹم کا آٹو روٹیٹ بند ہو؛ محفوظ ہونے والی تصویر میں یہ اثر انداز نہیں ہوتی
+                ValueListenableBuilder<CameraValue>(
+                  valueListenable: c,
+                  builder: (_, v, __) {
+                    final o = v.deviceOrientation;
+                    final turns = o == DeviceOrientation.landscapeLeft
+                        ? 1
+                        : o == DeviceOrientation.landscapeRight
+                            ? 3
+                            : 0;
+                    if (turns == 0) return const SizedBox.shrink();
+                    return Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: IgnorePointer(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: RotatedBox(
+                            quarterTurns: turns,
+                            child: SizedBox(
+                              width: box.maxHeight,
+                              child: ValueListenableBuilder<GeoState>(
+                                valueListenable: loc.state,
+                                builder: (_, g, __) => StampWidget(
+                                  d: _stampData(g),
+                                  template: s.template,
+                                  showMap: s.showMap,
+                                  showLogo: s.showLogo,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 if (_count > 0)
                   Center(
