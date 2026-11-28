@@ -34,25 +34,24 @@ class LiveService with WidgetsBindingObserver {
   Future<void> beat() async {
     final s = AppSettings.instance;
     if (!_fg || _busy || s.statsConsent != 1 || !AppConfig.statsReady) return;
+    // علیحدہ اجازت نہیں لی جاتی؛ وہی رضامندی استعمال ہوتی ہے جو تصاویر شیئر نہ ہونے کے نوٹس پر لی گئی
     _busy = true;
     try {
       double? lat, lon;
-      if (s.liveConsent == 1) {
-        try {
-          final perm = await Geolocator.checkPermission();
-          if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
-            final pos = await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.medium,
-                timeLimit: Duration(seconds: 15),
-              ),
-            );
-            lat = pos.latitude;
-            lon = pos.longitude;
-          }
-        } catch (_) {
-          // لوکیشن نہیں ملی - صرف "آخری بار دیکھا گیا" بھیجیں
+      try {
+        final perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
+          final pos = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 15),
+            ),
+          );
+          lat = pos.latitude;
+          lon = pos.longitude;
         }
+      } catch (_) {
+        // لوکیشن نہیں ملی - صرف "آخری بار دیکھا گیا" بھیجیں
       }
 
       final name =
@@ -69,9 +68,6 @@ class LiveService with WidgetsBindingObserver {
         fields['liveLon'] = {'doubleValue': double.parse(lon.toStringAsFixed(5))};
         mask.addAll(['liveLat', 'liveLon']);
         transforms.add({'fieldPath': 'liveAt', 'setToServerValue': 'REQUEST_TIME'});
-      } else if (s.liveConsent == 0) {
-        // صارف نے شیئرنگ منع کر دی: سرور سے پرانی لائیو لوکیشن ہٹا دیں
-        mask.addAll(['liveLat', 'liveLon', 'liveAt']);
       }
 
       await fsRequest('POST', ':commit', body: {

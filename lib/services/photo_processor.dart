@@ -50,13 +50,10 @@ Future<String> processPhoto(ProcessArgs a) async {
 
   var stamp = img.decodePng(a.stampPng);
   if (stamp != null) {
-    // اسٹیمپ کی چوڑائی تصویر کے چھوٹے رخ کے برابر؛ آڑی تصویر میں درمیان میں
-    final sw = im.width < im.height ? im.width : im.height;
-    if (stamp.width != sw) {
-      stamp = img.copyResize(stamp, width: sw, interpolation: img.Interpolation.linear);
+    if (stamp.width != im.width) {
+      stamp = img.copyResize(stamp, width: im.width, interpolation: img.Interpolation.linear);
     }
-    img.compositeImage(im, stamp,
-        dstX: ((im.width - sw) / 2).round(), dstY: im.height - stamp.height);
+    img.compositeImage(im, stamp, dstX: 0, dstY: im.height - stamp.height);
   }
 
   File(a.outPath).writeAsBytesSync(img.encodeJpg(im, quality: a.jpgQuality));
