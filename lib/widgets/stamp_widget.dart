@@ -103,8 +103,10 @@ class StampWidget extends StatelessWidget {
     bool dateLine = true,
     List<String> extra = const [],
   }) {
-    return SizedBox(
-      height: height,
+    return ConstrainedBox(
+      // زیادہ سے زیادہ اونچائی یہی رہے (پتہ لمبا ہو تو فونٹ چھوٹا)، لیکن کم مواد ہو
+      // (جیسے نوٹ بند ہو) تو خالی جگہ نہ چھوڑے - باکس خود مواد کے مطابق چھوٹا ہو جائے
+      constraints: BoxConstraints(maxHeight: height),
       child: LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth.isFinite ? c.maxWidth : 240.0;
         final lines = <_StampLine>[
@@ -192,7 +194,9 @@ class StampWidget extends StatelessWidget {
   Widget _advance() => SizedBox(
         height: 112,
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          // "end" رکھا تاکہ نوٹ بند ہونے پر ٹیکسٹ کا باکس زبردستی پورا 112 تک نہ کھنچے
+          // (ورنہ نیچے خالی جگہ نظر آتی تھی)؛ باکس نقشے کے ساتھ نیچے سے برابر رہتا ہے
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             _map(112, stretch: true),
             Expanded(
