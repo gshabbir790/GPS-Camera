@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../ads/ad_service.dart';
@@ -22,6 +23,7 @@ class _GateScreenState extends State<GateScreen> with WidgetsBindingObserver {
   bool _gps = false, _perm = false, _net = false, _permGranted = false;
   bool _checked = false, _busy = false, _asked = false, _done = false;
   bool _foreverDenied = false;
+  bool _askedGal = false; // اسٹوریج/گیلری کی اجازت صرف ایک بار مانگی جائے
   Timer? _timer;
 
   @override
@@ -56,6 +58,13 @@ class _GateScreenState extends State<GateScreen> with WidgetsBindingObserver {
         p = await Geolocator.requestPermission();
       }
       final granted = p == LocationPermission.always || p == LocationPermission.whileInUse;
+      // لوکیشن کی اجازت کے ساتھ ہی گیلری/اسٹوریج کی اجازت بھی مانگ لیں (بعد میں نہیں)
+      if (granted && !_askedGal) {
+        _askedGal = true;
+        try {
+          await Gal.requestAccess();
+        } catch (_) {}
+      }
       final precise = granted ? await PhotoStore.hasFineLocation() : false;
       final perm = granted && precise;
       final net = await hasInternet();
