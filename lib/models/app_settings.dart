@@ -49,7 +49,6 @@ class AppSettings extends ChangeNotifier {
 
   // استعمال کی معلومات
   int statsConsent = -1; // -1 نہیں پوچھا، 0 نہیں، 1 ہاں
-  int liveConsent = -1; // لائیو لوکیشن ڈویلپر کے ساتھ شیئر: -1 نہیں پوچھا، 0 نہیں، 1 ہاں
   bool pushOn = true; // ڈویلپر کی خبریں / نوٹیفکیشن
   String installId = '';
   String firstSeen = '';
@@ -96,7 +95,6 @@ class AppSettings extends ChangeNotifier {
     mTitle = p.getString('mTitle') ?? mTitle;
     mAddress = p.getString('mAddress') ?? mAddress;
     statsConsent = p.getInt('statsConsent') ?? statsConsent;
-    liveConsent = p.getInt('liveConsent') ?? liveConsent;
     pushOn = p.getBool('pushOn') ?? pushOn;
     installId = p.getString('installId') ?? '';
     firstSeen = p.getString('firstSeen') ?? '';
@@ -164,7 +162,6 @@ class AppSettings extends ChangeNotifier {
     await p.setString('mAddress', mAddress);
     await p.setString('lang', lang);
     await p.setInt('statsConsent', statsConsent);
-    await p.setInt('liveConsent', liveConsent);
     await p.setBool('pushOn', pushOn);
     await p.setString('installId', installId);
     await p.setString('firstSeen', firstSeen);
