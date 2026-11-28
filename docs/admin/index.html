@@ -50,6 +50,15 @@
   .del{color:#777;font-style:italic}
   label{font-size:12px;color:#555;display:block;margin:8px 0 2px}
   .ok{color:#2e7d32}.bad{color:#c62828}
+  .chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap}
+  .chip.online{background:#d7f5df;color:#1b7a37}.chip.inst{background:#e3eefc;color:#1a4f9c}
+  .chip.gone{background:#fde0e0;color:#b3261e}.chip.old,.chip.unk{background:#eee;color:#666}
+  #lmap{height:360px;border-radius:12px}
+  .pick{max-height:300px;overflow:auto;border:1px solid #e1e4ea;border-radius:8px;margin-top:6px}
+  .pick label{display:flex;gap:8px;align-items:flex-start;margin:0;padding:7px 8px;border-bottom:1px solid #eee;font-size:13px;color:#1b1f2a}
+  .pick input{width:auto;margin-top:3px}
+  .tr{cursor:pointer}.tr:hover{background:#fafbff}
+  small.mut{color:#666}
 </style>
 </head>
 <body>
@@ -68,6 +77,8 @@
   <header><h1>GPS Camera – Admin</h1><button id="out">Logout</button></header>
   <nav>
     <button data-t="dash" class="on">Dashboard</button>
+    <button data-t="live">Live</button>
+    <button data-t="not">Notify</button>
     <button data-t="sup">Support <span id="supBadge" class="badge hide">0</span></button>
     <button data-t="dev">Devices</button>
     <button data-t="cfg">Settings</button>
@@ -75,10 +86,47 @@
   <main>
     <section id="t-dash">
       <div class="grid" id="stats"></div>
+      <div class="card" style="margin-top:12px">
+        <div class="row"><b>Install status</b>
+          <span style="font-size:12px;color:#666">Mark “Possibly uninstalled” after no activity for</span>
+          <select id="thr"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
+        <div style="font-size:12px;color:#666;margin-top:4px">Android does not tell apps when they are uninstalled. Status is based on the last time the app opened or checked in (phones check in about every 15 min in the background). Older app versions only report when opened. Users who contacted you with uninstall feedback show a 💬.</div>
+      </div>
       <div class="card" style="margin-top:12px"><div id="map"></div></div>
       <div class="card"><b>Versions</b><div class="scroll" id="vers"></div></div>
       <div class="card"><b>Top places</b><div class="scroll" id="places"></div></div>
       <div class="card"><b>All installs (latest first)</b><div class="scroll" id="inst"></div></div>
+    </section>
+
+    <section id="t-live" class="hide">
+      <div class="card"><b>Live location of devices</b>
+        <div style="font-size:12px;color:#666;margin:4px 0">Green = online now (app open), orange = seen within 1 hour, grey = older. Only devices whose users allowed sharing show an exact position; others show the approximate area (~1 km). Location updates only while the app is open.</div>
+        <div id="lmap"></div></div>
+      <div class="card"><div class="scroll" id="liveList"></div></div>
+    </section>
+
+    <section id="t-not" class="hide">
+      <div class="card">
+        <b>Send notification</b>
+        <label>Title</label><input id="nTitle" maxlength="80" placeholder="e.g. New update available">
+        <label>Message</label><textarea id="nBody" rows="3" maxlength="500" placeholder="Write the news or update for customers"></textarea>
+        <label>Auto-expire after (hours, 0 = never)</label><input id="nExp" type="number" min="0" value="72">
+        <label>Send to</label>
+        <div class="row">
+          <label style="display:flex;gap:6px;align-items:center;color:#1b1f2a;margin:0"><input type="radio" name="nTo" value="all" checked style="width:auto"> All devices</label>
+          <label style="display:flex;gap:6px;align-items:center;color:#1b1f2a;margin:0"><input type="radio" name="nTo" value="sel" style="width:auto"> Selected devices</label>
+        </div>
+        <div id="nPick" class="hide">
+          <div class="row" style="margin-top:8px"><input id="nSearch" placeholder="Search model / ID / place" style="flex:1">
+            <button class="btn" id="nAll">Select shown</button><button class="btn" id="nNone">Clear</button></div>
+          <label style="display:flex;gap:6px;align-items:center;color:#1b1f2a"><input type="checkbox" id="nOnlyActive" checked style="width:auto"> Hide “possibly uninstalled” and old installs</label>
+          <div class="pick" id="nList"></div>
+          <small class="mut" id="nCount"></small>
+        </div>
+        <p><button class="btn y" id="nSend">Send</button> <span id="nMsg"></span></p>
+        <small class="mut">Phones with the app open get it within about a minute. If the app is closed, the phone checks in the background about every 15 minutes or later (battery-saver settings can delay it). Users can switch news notifications off in app Settings.</small>
+      </div>
+      <div class="card"><b>Sent history</b><div class="scroll" id="nHist"></div></div>
     </section>
 
     <section id="t-sup" class="hide">
@@ -113,7 +161,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
-import { getFirestore, collection, doc, onSnapshot, query, orderBy, addDoc, setDoc, updateDoc, serverTimestamp, increment, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, query, orderBy, addDoc, setDoc, updateDoc, serverTimestamp, increment, getDocs, writeBatch, limit, deleteDoc } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 
 // ===== Firebase web config (Project settings → Your apps → Web app) =====
 const firebaseConfig = {
@@ -152,16 +200,30 @@ onAuthStateChanged(auth, (u) => {
 // ---------- tabs ----------
 document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
-  ["dash", "sup", "dev", "cfg"].forEach((t) => $("t-" + t).classList.toggle("hide", t !== b.dataset.t));
+  ["dash", "live", "not", "sup", "dev", "cfg"].forEach((t) => $("t-" + t).classList.toggle("hide", t !== b.dataset.t));
   if (b.dataset.t === "dash" && map) setTimeout(() => map.invalidateSize(), 100);
+  if (b.dataset.t === "live" && lmap) setTimeout(() => { lmap.invalidateSize(); if (!window.__lfit) fitLive(); }, 100);
 });
 
-let map, markers;
+let map, markers, lmap, lmarkers;
 function start() {
-  initMap(); watchInstalls(); watchTickets(); watchDevices(); loadConfig();
+  initMap(); initLiveMap(); watchInstalls(); watchTickets(); watchDevices(); loadConfig(); watchNotifLog();
 }
 
 // ---------- dashboard ----------
+function layersFor(m) {
+  const road = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" });
+  const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri" });
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+  road.addTo(m);
+  L.control.layers({ "Map": road, "Satellite": sat, "OpenStreetMap": osm }, null, { position: "topright" }).addTo(m);
+}
+function initLiveMap() {
+  lmap = L.map("lmap");
+  layersFor(lmap);
+  lmap.setView([30.2, 71.5], 5);
+  lmarkers = L.layerGroup().addTo(lmap);
+}
 function initMap() {
   map = L.map("map");
   const road = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" });
@@ -183,31 +245,201 @@ function group(list, key) {
   return Object.entries(m).sort((a, b) => b[1] - a[1]);
 }
 
+// ---------- installs / status / live ----------
+let installs = [], picked = new Set();
+let uninstDays = Number(localStorage.getItem("uninstDays") || 3);
+const ms = (t) => dt(t)?.getTime() || 0;
+const aliveAt = (x) => Math.max(ms(x.lastPing), ms(x.lastSeen), ms(x.liveAt));
+const openAt = (x) => Math.max(ms(x.lastSeen), ms(x.liveAt));
+const agoMs = (m) => m ? ago(new Date(m)) : "-";
+const chip = (x) => `<span class="chip ${x._st}">${x._label}</span>`;
+const posOf = (x) => typeof x.liveLat === "number" && typeof x.liveLon === "number"
+  ? { lat: x.liveLat, lon: x.liveLon, live: true }
+  : (typeof x.lat === "number" && typeof x.lon === "number" ? { lat: x.lat, lon: x.lon, live: false } : null);
+
+function computeStatus(list) {
+  const newest = {};
+  list.forEach((x) => { const k = x.deviceId || x.id; if (!newest[k] || aliveAt(x) > aliveAt(newest[k])) newest[k] = x; });
+  const now = Date.now();
+  list.forEach((x) => {
+    const k = x.deviceId || x.id;
+    if (newest[k] !== x) { x._st = "old"; x._label = "Old install (reinstalled)"; return; }
+    const a = aliveAt(x);
+    if (!a) { x._st = "unk"; x._label = "Unknown"; }
+    else if (now - openAt(x) < 4 * 60000) { x._st = "online"; x._label = "Online now"; }
+    else if (now - a < uninstDays * 864e5) { x._st = "inst"; x._label = "Installed"; }
+    else { x._st = "gone"; x._label = "Possibly uninstalled"; }
+  });
+}
+const hasFeedback = (x) => x.deviceId && tickets.some((t) => t.id === x.deviceId);
+const fbLink = (x) => hasFeedback(x) ? ` <a href="#" class="fb" data-id="${esc(x.deviceId)}" title="Open chat / feedback">💬</a>` : "";
+function bindFb() {
+  document.querySelectorAll("a.fb").forEach((a) => a.onclick = (e) => {
+    e.preventDefault();
+    document.querySelector('nav button[data-t="sup"]').click();
+    openTicket(a.dataset.id);
+  });
+}
+
+$("thr").value = String(uninstDays);
+$("thr").onchange = () => { uninstDays = Number($("thr").value); localStorage.setItem("uninstDays", uninstDays); renderInstalls(); };
+
 function watchInstalls() {
   onSnapshot(collection(db, "installs"), (snap) => {
-    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const now = Date.now();
-    const act = (days) => list.filter((x) => { const t = dt(x.lastSeen); return t && now - t.getTime() < days * 864e5; }).length;
-    const sessions = list.reduce((a, x) => a + (Number(x.sessions) || 0), 0);
-    $("stats").innerHTML = [
-      ["Total installs", list.length], ["Active 24h", act(1)], ["Active 7d", act(7)], ["Active 30d", act(30)], ["Sessions", sessions]
-    ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
-    $("vers").innerHTML = table(["Version", "Users"], group(list, (x) => x.version).map(([k, v]) => [esc(k), v]));
-    $("places").innerHTML = table(["Place", "Users"], group(list, (x) => x.place).slice(0, 25).map(([k, v]) => [esc(k), v]));
-    list.sort((a, b) => (dt(b.lastSeen)?.getTime() || 0) - (dt(a.lastSeen)?.getTime() || 0));
-    $("inst").innerHTML = table(["Place", "Model", "Ver", "Last seen", "Opens", "Map"],
-      list.map((x) => [esc(x.place || "(unknown)"), esc(x.model), esc(x.version), ago(dt(x.lastSeen)), x.sessions || 0,
-        (typeof x.lat === "number" ? `<a target="_blank" href="${gmaps(x.lat, x.lon)}">Google Maps</a>` : "-")]));
-    markers.clearLayers();
-    const pts = [];
-    list.forEach((x) => {
-      if (typeof x.lat === "number" && typeof x.lon === "number") {
-        pts.push([x.lat, x.lon]);
-        L.marker([x.lat, x.lon]).addTo(markers).bindPopup(`<b>${esc(x.place || "(unknown)")}</b><br>${esc(x.model)} · v${esc(x.version)}<br>${ago(dt(x.lastSeen))}<br><a target="_blank" href="${gmaps(x.lat, x.lon)}">Open in Google Maps</a>`);
-      }
-    });
-    if (pts.length && !window.__fitted) { map.fitBounds(pts, { maxZoom: 14, padding: [30, 30] }); window.__fitted = true; }
+    installs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderInstalls();
   }, (e) => { $("stats").innerHTML = `<div class="card bad">Cannot read installs: ${esc(e.code)} — check Firestore rules (admin email).</div>`; });
+}
+setInterval(() => { if (installs.length) renderInstalls(); }, 60000);
+
+function renderInstalls() {
+  const list = installs.slice();
+  computeStatus(list);
+  const now = Date.now();
+  const uniq = list.filter((x) => x._st !== "old");
+  const act = (days) => uniq.filter((x) => { const t = aliveAt(x); return t && now - t < days * 864e5; }).length;
+  const sessions = list.reduce((a, x) => a + (Number(x.sessions) || 0), 0);
+  const cnt = (s) => uniq.filter((x) => x._st === s).length;
+  $("stats").innerHTML = [
+    ["Devices", uniq.length], ["Online now", cnt("online")], ["Installed", cnt("online") + cnt("inst")], ["Possibly uninstalled", cnt("gone")],
+    ["Active 24h", act(1)], ["Active 7d", act(7)], ["Active 30d", act(30)], ["Sessions", sessions]
+  ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+  $("vers").innerHTML = table(["Version", "Users"], group(uniq, (x) => x.version).map(([k, v]) => [esc(k), v]));
+  $("places").innerHTML = table(["Place", "Users"], group(uniq, (x) => x.place).slice(0, 25).map(([k, v]) => [esc(k), v]));
+  list.sort((a, b) => aliveAt(b) - aliveAt(a));
+  $("inst").innerHTML = table(["Status", "Device ID", "Model", "Ver", "Last seen", "Opens", "Place", "Map"],
+    list.map((x) => {
+      const p = posOf(x);
+      return [chip(x) + fbLink(x), `<small>${esc(x.deviceId || "-")}</small>`, esc(x.model), esc(x.version), agoMs(aliveAt(x)), x.sessions || 0, esc(x.place || "(unknown)"),
+        p ? `<a target="_blank" href="${gmaps(p.lat, p.lon)}">Google Maps</a>` : "-"];
+    }));
+  // dashboard map (all devices)
+  markers.clearLayers();
+  const pts = [];
+  uniq.forEach((x) => {
+    const p = posOf(x);
+    if (p) {
+      pts.push([p.lat, p.lon]);
+      L.marker([p.lat, p.lon]).addTo(markers).bindPopup(`<b>${esc(x.place || "(unknown)")}</b><br>${esc(x.model)} · v${esc(x.version)}<br>${ago(new Date(aliveAt(x)))}<br><a target="_blank" href="${gmaps(p.lat, p.lon)}">Open in Google Maps</a>`);
+    }
+  });
+  if (pts.length && !window.__fitted) { map.fitBounds(pts, { maxZoom: 14, padding: [30, 30] }); window.__fitted = true; }
+  bindFb();
+  renderLive(uniq);
+  renderPicker();
+}
+
+function colorOf(x) {
+  const age = Date.now() - openAt(x);
+  return age < 5 * 60000 ? "#2e9d4f" : age < 3600000 ? "#f59e0b" : "#8b909c";
+}
+function renderLive(uniq) {
+  lmarkers.clearLayers();
+  const rows = uniq.slice().sort((a, b) => openAt(b) - openAt(a));
+  window.__livePts = [];
+  rows.forEach((x) => {
+    const p = posOf(x);
+    if (!p) return;
+    window.__livePts.push([p.lat, p.lon]);
+    L.circleMarker([p.lat, p.lon], { radius: 9, color: "#fff", weight: 2, fillColor: colorOf(x), fillOpacity: 0.95 }).addTo(lmarkers)
+      .bindPopup(`<b>${esc(x.model || "Device")}</b> · v${esc(x.version)}<br>ID: ${esc(x.deviceId || "-")}<br>${esc(x.place || "")}<br>Last seen: ${fmt(new Date(openAt(x) || aliveAt(x)))} (${ago(new Date(openAt(x) || aliveAt(x)))})<br>${p.live ? "Live position" : "Approximate area (~1 km)"}<br><a target="_blank" href="${gmaps(p.lat, p.lon)}">Open in Google Maps</a>`);
+  });
+  $("liveList").innerHTML = table(["Status", "Device", "Last seen", "Location", ""],
+    rows.map((x) => {
+      const p = posOf(x);
+      const seen = openAt(x) || aliveAt(x);
+      return [chip(x) + fbLink(x), `<b>${esc(x.model || "Device")}</b><br><small>${esc(x.deviceId || x.id)} · v${esc(x.version)} · Android ${esc(x.android)}</small>`,
+        `${agoMs(seen)}<br><small>${seen ? fmt(new Date(seen)) : "-"}</small>`,
+        p ? `${esc(x.place || "")}<br><small>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ${p.live ? "live" : "approx"}</small>` : "-",
+        p ? `<a href="#" class="ctr" data-lat="${p.lat}" data-lon="${p.lon}">Show</a>` : ""];
+    }));
+  document.querySelectorAll("a.ctr").forEach((a) => a.onclick = (e) => { e.preventDefault(); lmap.setView([Number(a.dataset.lat), Number(a.dataset.lon)], 16); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  bindFb();
+}
+function fitLive() {
+  const pts = window.__livePts || [];
+  if (pts.length) { lmap.fitBounds(pts, { maxZoom: 14, padding: [30, 30] }); window.__lfit = true; }
+}
+
+// ---------- notifications ----------
+document.querySelectorAll('input[name="nTo"]').forEach((r) => r.onchange = () => {
+  $("nPick").classList.toggle("hide", document.querySelector('input[name="nTo"]:checked').value !== "sel");
+});
+function pickable() {
+  const q = $("nSearch").value.toLowerCase();
+  const only = $("nOnlyActive").checked;
+  return installs.filter((x) => (!only || x._st === "online" || x._st === "inst" || x._st === "unk"))
+    .filter((x) => x._st !== "old" || !only)
+    .filter((x) => !q || ((x.model || "") + " " + (x.deviceId || "") + " " + (x.place || "") + " " + x.id).toLowerCase().includes(q))
+    .sort((a, b) => aliveAt(b) - aliveAt(a));
+}
+function renderPicker() {
+  const list = pickable();
+  $("nList").innerHTML = list.length ? list.map((x) => `<label><input type="checkbox" data-i="${esc(x.id)}" ${picked.has(x.id) ? "checked" : ""}>
+    <span><b>${esc(x.model || "Device")}</b> ${chip(x)}<br><small class="mut">${esc(x.place || "(unknown)")} · ${esc(x.deviceId || x.id)} · ${agoMs(aliveAt(x))}</small></span></label>`).join("") : "<p style='padding:8px'>No devices.</p>";
+  document.querySelectorAll("#nList input").forEach((c) => c.onchange = () => { c.checked ? picked.add(c.dataset.i) : picked.delete(c.dataset.i); updPickCount(); });
+  updPickCount();
+}
+function updPickCount() { $("nCount").textContent = picked.size + " selected"; }
+$("nSearch").oninput = renderPicker;
+$("nOnlyActive").onchange = renderPicker;
+$("nAll").onclick = () => { pickable().forEach((x) => picked.add(x.id)); renderPicker(); };
+$("nNone").onclick = () => { picked.clear(); renderPicker(); };
+
+$("nSend").onclick = async () => {
+  const title = $("nTitle").value.trim(), body = $("nBody").value.trim();
+  const msg = $("nMsg"); msg.className = ""; msg.textContent = "";
+  if (!title || !body) { msg.textContent = "Write title and message"; msg.className = "bad"; return; }
+  const to = document.querySelector('input[name="nTo"]:checked').value;
+  const hrs = Number($("nExp").value || 0);
+  const data = { title, body, createdAt: serverTimestamp() };
+  if (hrs > 0) data.expireAt = new Date(Date.now() + hrs * 3600e3);
+  let ids = [];
+  if (to === "sel") {
+    ids = [...picked];
+    if (!ids.length) { msg.textContent = "Select at least one device"; msg.className = "bad"; return; }
+  }
+  if (!confirm(to === "all" ? "Send to ALL devices?" : "Send to " + ids.length + " selected device(s)?")) return;
+  $("nSend").disabled = true;
+  try {
+    let bid = "";
+    let count = 0;
+    if (to === "all") {
+      const r = await addDoc(collection(db, "broadcast"), data);
+      bid = r.id;
+      count = installs.filter((x) => x._st !== "old").length;
+    } else {
+      for (let i = 0; i < ids.length; i += 400) {
+        const batch = writeBatch(db);
+        ids.slice(i, i + 400).forEach((id) => batch.set(doc(collection(db, "inbox", id, "items")), data));
+        await batch.commit();
+      }
+      count = ids.length;
+    }
+    await addDoc(collection(db, "notif_log"), { title, body, to, count, broadcastId: bid, createdAt: serverTimestamp() });
+    msg.textContent = "Sent ✓"; msg.className = "ok";
+    $("nTitle").value = ""; $("nBody").value = ""; picked.clear(); renderPicker();
+  } catch (e) { msg.textContent = "Failed: " + (e.code || e.message); msg.className = "bad"; }
+  $("nSend").disabled = false;
+};
+
+function watchNotifLog() {
+  onSnapshot(query(collection(db, "notif_log"), orderBy("createdAt", "desc"), limit(40)), (snap) => {
+    $("nHist").innerHTML = snap.docs.length ? table(["When", "To", "Message", ""], snap.docs.map((d) => {
+      const n = d.data();
+      return [fmt(dt(n.createdAt)), n.to === "all" ? "All (" + (n.count || 0) + ")" : (n.count || 0) + " device(s)",
+        `<b>${esc(n.title)}</b><br><small>${esc(n.body)}</small>`,
+        `<a href="#" class="ndel" data-id="${esc(d.id)}" data-b="${esc(n.broadcastId || "")}">Remove</a>`];
+    })) : "<p>Nothing sent yet.</p>";
+    document.querySelectorAll("a.ndel").forEach((a) => a.onclick = async (e) => {
+      e.preventDefault();
+      if (!confirm("Remove this notification? Phones that did not receive it yet will no longer get it (broadcast only).")) return;
+      try {
+        if (a.dataset.b) await deleteDoc(doc(db, "broadcast", a.dataset.b));
+        await deleteDoc(doc(db, "notif_log", a.dataset.id));
+      } catch (er) { alert("Failed: " + (er.code || er.message)); }
+    });
+  }, () => {});
 }
 
 // ---------- support ----------
