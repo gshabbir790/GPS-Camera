@@ -50,10 +50,14 @@ Future<String> processPhoto(ProcessArgs a) async {
 
   var stamp = img.decodePng(a.stampPng);
   if (stamp != null) {
-    if (stamp.width != im.width) {
-      stamp = img.copyResize(stamp, width: im.width, interpolation: img.Interpolation.linear);
+    // اسٹیمپ کی چوڑائی تصویر کے چھوٹے رخ کے برابر رکھی جاتی ہے (جیسے پورٹریٹ میں ہوتی)؛
+    // آڑی (landscape) تصویر میں اسے پوری چوڑائی تک نہیں کھینچا جاتا، ورنہ وہ بہت زیادہ جگہ لے لیتا ہے
+    final sw = im.width < im.height ? im.width : im.height;
+    if (stamp.width != sw) {
+      stamp = img.copyResize(stamp, width: sw, interpolation: img.Interpolation.linear);
     }
-    img.compositeImage(im, stamp, dstX: 0, dstY: im.height - stamp.height);
+    img.compositeImage(im, stamp,
+        dstX: ((im.width - sw) / 2).round(), dstY: im.height - stamp.height);
   }
 
   File(a.outPath).writeAsBytesSync(img.encodeJpg(im, quality: a.jpgQuality));
