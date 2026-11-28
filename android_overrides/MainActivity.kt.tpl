@@ -189,6 +189,60 @@ class MainActivity : FlutterActivity() {
                     result.success(m)
                 }
 
+                "pushSetup" -> {
+                    try {
+                        PushCore.configure(
+                            applicationContext,
+                            call.argument<Boolean>("push") ?: true,
+                            call.argument<Boolean>("stats") ?: false,
+                            call.argument<String>("project") ?: "",
+                            call.argument<String>("apiKey") ?: "",
+                            call.argument<String>("androidKey") ?: "",
+                            call.argument<String>("pkg") ?: "",
+                            call.argument<String>("sha1") ?: "",
+                            call.argument<String>("install") ?: "",
+                            call.argument<String>("version") ?: ""
+                        )
+                        result.success(true)
+                    } catch (e: Throwable) {
+                        result.success(false)
+                    }
+                }
+
+                "pushPollNow" -> {
+                    Thread {
+                        try {
+                            PushCore.poll(applicationContext)
+                        } catch (e: Throwable) {
+                            // ignore
+                        }
+                    }.start()
+                    result.success(true)
+                }
+
+                "requestNotifPermission" -> {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission("android.permission.POST_NOTIFICATIONS") !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 4242)
+                    }
+                    result.success(true)
+                }
+
+                "openAppInfo" -> {
+                    try {
+                        val i = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + packageName)
+                        )
+                        startActivity(i)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
+
                 "burnVideo" -> {
                     val src = call.argument<String>("src") ?: ""
                     val out = call.argument<String>("out") ?: ""
@@ -298,10 +352,14 @@ class MainActivity : FlutterActivity() {
         if (stampBytes != null) {
             val stamp = BitmapFactory.decodeByteArray(stampBytes, 0, stampBytes.size)
             if (stamp != null) {
-                val sh = (stamp.height.toDouble() * outW / stamp.width).roundToInt()
+                // اسٹیمپ کی چوڑائی تصویر کے چھوٹے رخ کے برابر (سیدھی تصویر میں پوری چوڑائی،
+                // آڑی تصویر میں اتنی ہی سائز کا اسٹیمپ نیچے درمیان میں)
+                val sw = min(outW, outH)
+                val sh = (stamp.height.toDouble() * sw / stamp.width).roundToInt()
+                val sx = (outW - sw) / 2
                 canvas.drawBitmap(
                     stamp, Rect(0, 0, stamp.width, stamp.height),
-                    Rect(0, outH - sh, outW, outH), paint
+                    Rect(sx, outH - sh, sx + sw, outH), paint
                 )
                 stamp.recycle()
             }
@@ -337,10 +395,13 @@ class MainActivity : FlutterActivity() {
             // فریم کے برابر شفاف تصویر، اسٹیمپ نیچے (چوڑائی کے مطابق)
             val overlayBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(overlayBmp)
-            val sh = (stamp.height.toDouble() * w / stamp.width).roundToInt()
+            // چوڑائی فریم کے چھوٹے رخ کے برابر؛ آڑی ویڈیو میں اسٹیمپ نیچے درمیان میں
+            val sw = min(w, h)
+            val sh = (stamp.height.toDouble() * sw / stamp.width).roundToInt()
+            val sx = (w - sw) / 2
             canvas.drawBitmap(
                 stamp, Rect(0, 0, stamp.width, stamp.height),
-                Rect(0, h - sh, w, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+                Rect(sx, h - sh, sx + sw, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
             )
             stamp.recycle()
 
