@@ -25,10 +25,21 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // usage stats
+    // usage stats + live location + install heartbeat
     match /installs/{id} {
       allow create, update: if request.resource.data.keys().hasOnly(
-        ['version','model','android','lat','lon','place','firstSeen','lastSeen','sessions','deviceId']);
+        ['version','model','android','lat','lon','place','firstSeen','lastSeen','sessions','deviceId',
+         'liveLat','liveLon','liveAt','lastPing']);
+    }
+
+    // admin ki khabrein: sab devices ke liye (sirf parhna)
+    match /broadcast/{id} {
+      allow read: if true;
+    }
+
+    // admin ki khabrein: sirf ek device ke liye (sirf parhna)
+    match /inbox/{dev}/items/{id} {
+      allow read: if true;
     }
 
     // app settings (sirf parhna)
@@ -93,3 +104,30 @@ Tabs:
 ## 6) Messages delete karna
 - User app: kisi message ko dair tak dabayein → "Delete for me" (sirf us phone se). Chat screen ke upar jhadu icon se poori chat us phone se saaf.
 - Admin panel: message ke saath ⋯ → "Delete for me" ya (sirf apne bheje hue ke liye) "Delete for everyone (unsend)": user ke phone par "This message was deleted" likha aata hai.
+
+
+## 7) NAYA: Notifications, Live location, Install status (version 2.8.0)
+**Pehle Firestore Rules dobara paste karke Publish karein** (upar section 2 mein naye rules shamil hain: `installs` mein naye fields, `broadcast`, `inbox`). Rules badle baghair live location, install status aur notifications kaam nahi karenge.
+
+### Notify tab (khabar bhejna)
+- Title + message likhein, **All devices** ya **Selected devices** chunein (search, select, clear), **Send** dabayein.
+- Khabar app mein: app khuli ho to ~1 minute mein; band ho to phone background mein ~15 minute baad (kabhi zyada, battery saver ki wajah se) check karta hai aur notification dikhata hai.
+- Pehle se install phones ko ye khabar naye version (2.8.0) wali app lagne ke baad milegi.
+- Sent history mein "Remove" se broadcast wapas li ja sakti hai (jo phone abhi tak na le chuka ho).
+- User app ki Settings → "News and updates" se notifications band kar sakta hai.
+
+### Live tab
+- Naqshe par har device (hara = abhi online, narangi = 1 ghante mein dekha, grey = purana) aur neeche list: model, Device ID, last seen, location.
+- Exact (live) location sirf un users ki jinhon ne app mein ijazat di; baqi ka taqriban ilaqa (~1 km). Live location sirf app khuli hone par update hoti hai (background mein nahi).
+
+### Install status (Dashboard)
+- **Online now / Installed / Possibly uninstalled**. Android uninstall ki khabar app ko nahi deta, isliye "Possibly uninstalled" ka matlab hai ke itne din (Dashboard mein chunein) se app ne na khulne ki nishani di na background check-in kiya.
+- Purane version (2.7.9 ya pehle) wale phones sirf app kholne par nishani dete hain, isliye wo galat tor par "Possibly uninstalled" dikh sakte hain jab tak wo update na karein.
+- Dobara install karne par naya install ID banta hai; purana "Old install (reinstalled)" likha aata hai.
+- Jis user ne "Uninstall app" mein feedback bheja, uske saath 💬 aata hai; dabane se chat khulti hai.
+
+### Device ID
+- Ab app ki Settings mein Device ID nahi dikhti. Admin ko Dashboard / Live / Devices tab mein dikhti hai. (License wali "not activated" screen par ID rehti hai taake user aapko bhej sake.)
+
+### App mein "Uninstall app" (Settings)
+- Android kisi app ko launcher ya system Settings se uninstall hone se rok nahi sakta. Isliye app ki Settings mein "Uninstall app" option hai: pehle "Contact developer / feedback" poochta hai (wajah chunne ke buttons), phir chahe to system ki App info kholta hai.
