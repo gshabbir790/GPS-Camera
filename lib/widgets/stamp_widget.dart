@@ -75,7 +75,7 @@ class StampWidget extends StatelessWidget {
   Widget _logo() => Align(
         alignment: Alignment.centerRight,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 2),
+          margin: const EdgeInsets.only(bottom: 1),
           padding: const EdgeInsets.fromLTRB(3, 2, 6, 2),
           decoration: BoxDecoration(
             color: Colors.black54,
@@ -139,18 +139,17 @@ class StampWidget extends StatelessWidget {
         while (scale > 0.45 && measure(scale) > height) {
           scale -= 0.03;
         }
+        // یاد رہے: یہاں Align استعمال نہ کریں - وہ constraints کی پوری زیادہ سے
+        // زیادہ اونچائی تک خود کو پھیلا لیتا ہے چاہے اندر کا متن چھوٹا ہو، جس سے
+        // نیچے خالی جگہ بچ جاتی تھی۔ سادہ Column خود مواد کے مطابق سائز لیتا ہے۔
         return ClipRect(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final l in lines)
-                  Text(l.text,
-                      style: TextStyle(fontSize: l.size * scale, fontWeight: l.weight)),
-              ],
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final l in lines)
+                Text(l.text, style: TextStyle(fontSize: l.size * scale, fontWeight: l.weight)),
+            ],
           ),
         );
       }),
@@ -257,16 +256,17 @@ class StampWidget extends StatelessWidget {
   // ---------- 4) کمپاس ----------
   Widget _compass() => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         _box(
+          // ڈائل پہلے سے چھوٹی کر دی تاکہ کمپاس، ساتھ والے متن کے باکس سے زیادہ بڑا نہ لگے
           pad: const EdgeInsets.all(6),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
-              width: 104,
-              height: 104,
+              width: 80,
+              height: 80,
               child: CustomPaint(painter: _DialPainter(d.heading)),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text('Facing ${StampData.dirName(d.heading)}',
-                style: const TextStyle(fontSize: 10)),
+                style: const TextStyle(fontSize: 9.5)),
           ]),
         ),
         const SizedBox(width: 6),
