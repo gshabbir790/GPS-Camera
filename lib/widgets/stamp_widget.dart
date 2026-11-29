@@ -75,21 +75,21 @@ class StampWidget extends StatelessWidget {
   Widget _logo() => Align(
         alignment: Alignment.centerRight,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 3),
-          padding: const EdgeInsets.fromLTRB(4, 3, 8, 3),
+          margin: const EdgeInsets.only(bottom: 2),
+          padding: const EdgeInsets.fromLTRB(3, 2, 6, 2),
           decoration: BoxDecoration(
             color: Colors.black54,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(5),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Image.asset('assets/icon/icon.png', width: 18, height: 18, fit: BoxFit.cover),
+              borderRadius: BorderRadius.circular(3),
+              child: Image.asset('assets/icon/icon.png', width: 14, height: 14, fit: BoxFit.cover),
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: 4),
             const Text('GPS Camera',
                 style: TextStyle(
-                    fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600)),
+                    fontSize: 9, color: Colors.white, fontWeight: FontWeight.w600)),
           ]),
         ),
       );
@@ -200,7 +200,7 @@ class StampWidget extends StatelessWidget {
           children: [
             _map(112, stretch: true),
             Expanded(
-              child: _box(child: _fitted(height: 96, titleSize: 17, bodySize: 10.5)),
+              child: _box(child: _fitted(height: 96, titleSize: 20, bodySize: 13)),
             ),
           ],
         ),
