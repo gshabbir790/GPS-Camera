@@ -16,7 +16,7 @@ class AppSettings extends ChangeNotifier {
 
   // کیمرہ
   int quality = 0; // 0 High, 1 Medium, 2 Low
-  int ratio = 1; // 0 = 4:3, 1 = 16:9 (9:16 پوری اسکرین)، 2 = 1:1، 3 = Full
+  int ratio = 0; // 0 = 4:3, 1 = 16:9 (9:16 پوری اسکرین)، 2 = 1:1، 3 = Full
   bool grid = false;
   int timer = 0; // 0, 3, 5, 10
   bool sound = true;
@@ -112,6 +112,11 @@ class AppSettings extends ChangeNotifier {
       await p.setInt('prefsVersion', 279);
     } else {
       ratio = p.getInt('ratio') ?? ratio;
+    }
+    // ورژن 2.8.2: ڈیفالٹ ریشو واپس 4:3 (پورٹریٹ میں 3:4، آڑے میں 4:3) - ایک بار بدلی جائے گی
+    if ((p.getInt('prefsVersion') ?? 0) < 282) {
+      ratio = 0;
+      await p.setInt('prefsVersion', 282);
     }
     grid = p.getBool('grid') ?? grid;
     timer = p.getInt('timer') ?? timer;
